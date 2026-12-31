@@ -123,13 +123,13 @@ private struct ErrorBanner: View {
     private var errorBackgroundColor: Color {
         switch error {
         case .permissionMissing:
-            return Color.orange
+            return Color.green
         case .modelUnavailable:
-            return Color.blue
+            return Color.green
         case .translationFailed:
             return Color.red
         case .monitoringServiceFailed:
-            return Color.purple
+            return Color.green
         }
     }
 }

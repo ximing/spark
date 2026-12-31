@@ -55,19 +55,23 @@ final class ClipboardBasedInputReaderService: InputFieldReaderService {
         // Read clipboard content
         let copiedContent = NSPasteboard.general.string(forType: .string)
 
-        // Restore original clipboard content (optional - can be skipped for better UX)
-        if let original = originalClipboardContent {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(original, forType: .string)
-        }
-
         // Check if we got any content
         guard let text = copiedContent, !text.isEmpty else {
             return .noTextValue
         }
 
-        // Press Escape to cancel the selection after copying
-        simulateKeyPress(keyCode: CGKeyCode(kVK_Escape), flags: [])
+        // Move cursor to end to cancel selection (more reliable than Escape)
+        // Using Right Arrow key moves cursor to the end and deselects text
+        simulateKeyPress(keyCode: CGKeyCode(kVK_RightArrow), flags: [])
+
+        // Small delay to ensure cursor movement is processed
+        try? await Task.sleep(nanoseconds: 30_000_000) // 30ms
+
+        // Restore original clipboard content (optional - can be skipped for better UX)
+        if let original = originalClipboardContent {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(original, forType: .string)
+        }
 
         return .success(text)
     }

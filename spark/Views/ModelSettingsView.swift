@@ -44,7 +44,7 @@ struct ModelSettingsView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(Color.blue)
+                    .background(Color.green)
                     .foregroundColor(.white)
                     .cornerRadius(8)
                 }
@@ -158,6 +158,14 @@ struct ModelSettingsView: View {
                     .padding(.vertical, 8)
 
                 SettingsShortcutRecorder()
+            }
+
+            // Clipboard Translation Shortcut Section
+            if !appState.modelConfigurations.isEmpty {
+                Divider()
+                    .padding(.vertical, 8)
+
+                ClipboardShortcutRecorder()
             }
 
             // History Settings Section
@@ -361,8 +369,8 @@ private struct ModelConfigRow: View {
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
-                        .background(Color.blue.opacity(0.1))
-                        .foregroundColor(.blue)
+                        .background(Color.green.opacity(0.1))
+                        .foregroundColor(.green)
                         .cornerRadius(6)
                     }
                     .buttonStyle(.plain)
@@ -581,7 +589,7 @@ private struct ModelEditView: View {
                     Text("Save")
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .background(canSave ? Color.blue : Color.gray.opacity(0.3))
+                        .background(canSave ? Color.green : Color.gray.opacity(0.3))
                         .foregroundColor(.white)
                         .cornerRadius(8)
                 }
@@ -762,10 +770,10 @@ private struct SettingsShortcutRecorder: View {
     private func errorView(message: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundColor(.orange)
+                .foregroundColor(.green)
             Text(message)
                 .font(.caption)
-                .foregroundColor(.orange)
+                .foregroundColor(.green)
         }
     }
 
@@ -927,6 +935,286 @@ private class SettingsShortcutRecorderHelper {
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else {
             Logger.settings.error("Failed to create event tap for settings shortcut recorder")
+            return
+        }
+
+        eventTap = tap
+        runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+    }
+}
+
+// MARK: - Clipboard Shortcut Recorder
+
+private struct ClipboardShortcutRecorder: View {
+    @State private var isRecording: Bool = false
+    @State private var recordedShortcut: CustomKeyboardShortcut?
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            headerView
+
+            recordButton
+
+            if let error = errorMessage {
+                errorView(message: error)
+            }
+
+            if let shortcut = recordedShortcut {
+                currentShortcutView(shortcut)
+            }
+
+            hintView
+        }
+        .padding(12)
+        .background(Color.gray.opacity(0.05))
+        .cornerRadius(12)
+        .onAppear { loadCurrentShortcut() }
+        .onDisappear { stopRecording() }
+    }
+
+    // MARK: - Subviews
+
+    private var headerView: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Translate Clipboard Shortcut")
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                Text("Translate text from clipboard and save to history")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            Spacer()
+            if recordedShortcut != nil {
+                clearButton
+            }
+        }
+    }
+
+    private var clearButton: some View {
+        Button(action: clearShortcut) {
+            HStack(spacing: 4) {
+                Image(systemName: "xmark.circle.fill")
+                Text("Clear")
+            }
+            .font(.caption)
+            .foregroundColor(.secondary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var recordButton: some View {
+        Button(action: {
+            if !isRecording {
+                startRecording()
+            }
+        }) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Key Combination")
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                        .foregroundColor(.primary)
+
+                    if isRecording {
+                        Text("Press your desired key combination...")
+                            .font(.caption)
+                            .foregroundColor(.green)
+                    } else if let shortcut = recordedShortcut {
+                        Text(shortcut.description)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    } else {
+                        Text("Click to record (e.g., ⌘⇧V)")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                Spacer()
+                Image(systemName: isRecording ? "record.circle" : "circle")
+                    .foregroundColor(isRecording ? .green : .secondary)
+            }
+            .padding(10)
+            .background(isRecording ? Color.green.opacity(0.1) : Color.gray.opacity(0.05))
+            .cornerRadius(8)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(isRecording ? Color.green : Color.clear, lineWidth: 2)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func errorView(message: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundColor(.green)
+            Text(message)
+                .font(.caption)
+                .foregroundColor(.green)
+        }
+    }
+
+    private func currentShortcutView(_ shortcut: CustomKeyboardShortcut) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundColor(.green)
+            Text("Current: \(shortcut.displayName)")
+                .font(.caption)
+                .foregroundColor(.green)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color.green.opacity(0.1))
+        .cornerRadius(6)
+    }
+
+    private var hintView: some View {
+        Text("💡 This shortcut will translate clipboard text from anywhere")
+            .font(.caption)
+            .foregroundColor(.secondary)
+    }
+
+    // MARK: - Logic
+
+    private func loadCurrentShortcut() {
+        if let shortcut = KeyboardShortcut.clipboardShortcut {
+            recordedShortcut = shortcut
+        }
+    }
+
+    private func startRecording() {
+        errorMessage = nil
+        isRecording = true
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            ClipboardShortcutRecorderHelper.shared.start(
+                isRecording: { [self] in self.isRecording },
+                onRecorded: { [self] shortcut in self.handleRecordedShortcut(shortcut) },
+                onCancel: { [self] in self.stopRecording() }
+            )
+        }
+    }
+
+    private func handleRecordedShortcut(_ shortcut: CustomKeyboardShortcut) {
+        let hasModifier = shortcut.modifiers & UInt(NSEvent.ModifierFlags.command.rawValue) != 0 ||
+                          shortcut.modifiers & UInt(NSEvent.ModifierFlags.option.rawValue) != 0 ||
+                          shortcut.modifiers & UInt(NSEvent.ModifierFlags.control.rawValue) != 0
+
+        if !hasModifier {
+            errorMessage = "Please use a shortcut with at least one modifier (⌘, ⌥, or ⌃)"
+            return
+        }
+
+        stopRecording()
+        recordedShortcut = shortcut
+        KeyboardShortcut.clipboardShortcut = shortcut
+    }
+
+    private func stopRecording() {
+        ClipboardShortcutRecorderHelper.shared.stop()
+        isRecording = false
+    }
+
+    private func clearShortcut() {
+        recordedShortcut = nil
+        KeyboardShortcut.clipboardShortcut = nil
+    }
+}
+
+// MARK: - Clipboard Shortcut Recorder Helper
+
+private class ClipboardShortcutRecorderHelper {
+    static let shared = ClipboardShortcutRecorderHelper()
+
+    private var onShortcutRecorded: ((CustomKeyboardShortcut) -> Void)?
+    private var onCancel: (() -> Void)?
+
+    private var eventMonitor: Any?
+    private var eventTap: CFMachPort?
+    private var runLoopSource: CFRunLoopSource?
+
+    private var isRecordingCheck: (() -> Bool)?
+
+    func start(isRecording: @escaping () -> Bool,
+               onRecorded: @escaping (CustomKeyboardShortcut) -> Void,
+               onCancel: @escaping () -> Void) {
+        self.isRecordingCheck = isRecording
+        self.onShortcutRecorded = onRecorded
+        self.onCancel = onCancel
+
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self = self, self.isRecordingCheck?() == true else { return event }
+            return self.handleEvent(event)
+        }
+
+        setupCGEventTap()
+    }
+
+    func stop() {
+        if let monitor = eventMonitor {
+            NSEvent.removeMonitor(monitor)
+            eventMonitor = nil
+        }
+
+        if let tap = eventTap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+        }
+        if let source = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), source, .commonModes)
+        }
+        eventTap = nil
+        runLoopSource = nil
+
+        onShortcutRecorded = nil
+        onCancel = nil
+    }
+
+    private func handleEvent(_ event: NSEvent) -> NSEvent? {
+        if event.keyCode == 53 {
+            DispatchQueue.main.async { self.onCancel?() }
+            return nil
+        }
+
+        if let shortcut = CustomKeyboardShortcut(from: event) {
+            DispatchQueue.main.async { self.onShortcutRecorded?(shortcut) }
+            return nil
+        }
+
+        return event
+    }
+
+    private func setupCGEventTap() {
+        let eventMask = (1 << CGEventType.keyDown.rawValue)
+
+        guard let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: CGEventMask(eventMask),
+            callback: { proxy, type, event, refcon in
+                guard let refcon = refcon else { return Unmanaged.passUnretained(event) }
+                let helper = Unmanaged<ClipboardShortcutRecorderHelper>.fromOpaque(refcon).takeUnretainedValue()
+
+                if helper.isRecordingCheck?() == true {
+                    let nsEvent = NSEvent(cgEvent: event)
+                    if let nsEvent = nsEvent,
+                       nsEvent.type == .keyDown,
+                       nsEvent.keyCode != 53 {
+                        if let shortcut = CustomKeyboardShortcut(from: nsEvent) {
+                            DispatchQueue.main.async { helper.onShortcutRecorded?(shortcut) }
+                            return nil
+                        }
+                    }
+                }
+                return Unmanaged.passUnretained(event)
+            },
+            userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else {
+            Logger.settings.error("Failed to create event tap for clipboard shortcut recorder")
             return
         }
 

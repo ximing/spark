@@ -107,7 +107,7 @@ struct KeyboardShortcutRecorder: View {
                 shortcutIndicator(isSelected: selectedShortcut == .doubleControl)
             }
             .padding(10)
-            .background(selectedShortcut == .doubleControl ? Color.blue.opacity(0.1) : Color.gray.opacity(0.05))
+            .background(selectedShortcut == .doubleControl ? Color.green.opacity(0.1) : Color.gray.opacity(0.05))
             .cornerRadius(8)
         }
         .buttonStyle(.plain)
@@ -137,7 +137,7 @@ struct KeyboardShortcutRecorder: View {
                 shortcutIndicator(isSelected: isSelected)
             }
             .padding(8)
-            .background(isSelected ? Color.blue.opacity(0.1) : Color.gray.opacity(0.05))
+            .background(isSelected ? Color.green.opacity(0.1) : Color.gray.opacity(0.05))
             .cornerRadius(6)
         }
         .buttonStyle(.plain)
@@ -193,15 +193,15 @@ struct KeyboardShortcutRecorder: View {
             .cornerRadius(8)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(isRecordingKeyCombo ? Color.red : Color.clear, lineWidth: 2)
+                    .stroke(isRecordingKeyCombo ? Color.green : Color.clear, lineWidth: 2)
             )
         }
         .buttonStyle(.plain)
     }
     
     private func backgroundColor(isRecording: Bool, isCustom: Bool) -> Color {
-        if isRecording { return Color.red.opacity(0.1) }
-        if isCustom { return Color.blue.opacity(0.1) }
+        if isRecording { return Color.green.opacity(0.2) }
+        if isCustom { return Color.green.opacity(0.1) }
         return Color.gray.opacity(0.05)
     }
     
@@ -209,10 +209,10 @@ struct KeyboardShortcutRecorder: View {
         Group {
             if isRecording {
                 Image(systemName: "record.circle")
-                    .foregroundColor(.red)
+                    .foregroundColor(.green)
             } else if isSelected {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundColor(.blue)
+                    .foregroundColor(.green)
             } else {
                 Image(systemName: "circle")
                     .foregroundColor(.secondary)
@@ -223,10 +223,10 @@ struct KeyboardShortcutRecorder: View {
     private func errorView(message: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundColor(.orange)
+                .foregroundColor(.green)
             Text(message)
                 .font(.caption)
-                .foregroundColor(.orange)
+                .foregroundColor(.green)
         }
     }
     

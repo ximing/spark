@@ -22,7 +22,7 @@ struct PermissionOnboardingView: View {
             // Icon
             Image(systemName: "hand.raised.circle.fill")
                 .font(.system(size: 64))
-                .foregroundColor(.blue)
+                .foregroundColor(.green)
 
             // Title
             Text("Welcome to Spark")
@@ -70,7 +70,7 @@ struct PermissionOnboardingView: View {
                             .foregroundColor(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
-                            .background(Color.blue)
+                            .background(Color.green)
                             .cornerRadius(10)
                     }
                     .buttonStyle(.plain)
@@ -87,7 +87,7 @@ struct PermissionOnboardingView: View {
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(Color.blue)
+                        .background(Color.green)
                         .cornerRadius(10)
                     }
                     .buttonStyle(.plain)
@@ -127,9 +127,9 @@ struct PermissionOnboardingView: View {
                     .foregroundColor(.green)
             } else {
                 Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundColor(.orange)
+                    .foregroundColor(.green)
                 Text("Permission Required")
-                    .foregroundColor(.orange)
+                    .foregroundColor(.green)
             }
         }
         .font(.subheadline)
@@ -137,7 +137,7 @@ struct PermissionOnboardingView: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 8)
-                .fill(appState.permissionState.isAuthorized ? Color.green.opacity(0.1) : Color.orange.opacity(0.1))
+                .fill(Color.green.opacity(0.1))
         )
     }
 }
@@ -150,7 +150,7 @@ private struct PermissionReasonRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .foregroundColor(.blue)
+                .foregroundColor(.green)
                 .frame(width: 20)
             Text(text)
                 .font(.body)

@@ -100,6 +100,16 @@ class AppState: ObservableObject {
             }
             .store(in: &cancellables)
 
+        // Subscribe to clipboard shortcut events
+        environment.keyboardShortcutService.clipboardShortcutTriggered
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                Task { [weak self] in
+                    await self?.handleClipboardShortcutTriggered()
+                }
+            }
+            .store(in: &cancellables)
+
         // Track active model configuration changes and auto-start monitoring
         environment.modelConfigService.configurations
             .receive(on: DispatchQueue.main)
@@ -127,11 +137,13 @@ class AppState: ObservableObject {
                     self.runtimeError = nil
                 }
 
+                // Auto-start keyboard shortcut listener when model config becomes available
                 if hadNoActiveConfig,
                    newActiveConfig != nil,
-                   self.permissionState.isAuthorized {
-                    // Notify that monitoring should start - the actual start is handled by startMonitoring()
-                    // which is the single entry point for starting the keyboard shortcut listener
+                   self.permissionState.isAuthorized,
+                   !self.isMonitoring {
+                    self.startMonitoring()
+                    Logger.appState.info("Auto-started keyboard shortcut listener after model config loaded")
                 }
             }
             .store(in: &cancellables)
@@ -280,6 +292,37 @@ class AppState: ObservableObject {
         }
     }
 
+    /// Handles clipboard shortcut trigger events
+    private func handleClipboardShortcutTriggered() async {
+        Logger.input.info("Clipboard shortcut triggered")
+
+        // Show shortcut feedback indicator
+        showShortcutFeedback = true
+
+        // Auto-reset feedback indicator after 500ms
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.showShortcutFeedback = false
+        }
+
+        // Check if we have an active model configuration
+        guard activeModelConfig != nil else {
+            Logger.input.warning("Clipboard translation skipped: no active model config")
+            runtimeError = .modelUnavailable
+            return
+        }
+
+        // Read text from clipboard
+        guard let clipboardText = NSPasteboard.general.string(forType: .string),
+              !clipboardText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            Logger.input.warning("Clipboard translation skipped: clipboard is empty")
+            return
+        }
+
+        Logger.input.debug("Read text from clipboard: \(clipboardText.prefix(50), privacy: .private)")
+        // Pass the clipboard text to the existing translation pipeline
+        handleInputEvent(clipboardText)
+    }
+
     /// Checks and updates permission state
     func checkPermissions() {
         permissionState = environment.permissionService.checkPermissionState()
@@ -301,7 +344,17 @@ class AppState: ObservableObject {
                 guard let self = self else { return }
                 let newState = self.environment.permissionService.checkPermissionState()
                 if newState != self.permissionState {
+                    let wasUnauthorized = !self.permissionState.isAuthorized
                     self.permissionState = newState
+
+                    // Auto-start monitoring when permission is granted
+                    if wasUnauthorized,
+                       newState.isAuthorized,
+                       self.activeModelConfig != nil,
+                       !self.isMonitoring {
+                        self.startMonitoring()
+                        Logger.appState.info("Auto-started keyboard shortcut listener after permission granted")
+                    }
                 }
             }
             .store(in: &cancellables)

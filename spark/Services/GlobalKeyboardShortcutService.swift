@@ -17,6 +17,7 @@ class GlobalKeyboardShortcutService: KeyboardShortcutService {
 
     private let shortcutSubject = PassthroughSubject<Void, Never>()
     private let settingsShortcutSubject = PassthroughSubject<Void, Never>()
+    private let clipboardShortcutSubject = PassthroughSubject<Void, Never>()
     private var eventMonitor: Any?
     private var lastControlKeyPressTime: Date?
     private var lastDoubleTapKeyCode: UInt16?
@@ -38,6 +39,11 @@ class GlobalKeyboardShortcutService: KeyboardShortcutService {
     /// Publisher for settings shortcut triggered events
     var settingsShortcutTriggered: AnyPublisher<Void, Never> {
         settingsShortcutSubject.eraseToAnyPublisher()
+    }
+
+    /// Publisher for clipboard shortcut triggered events
+    var clipboardShortcutTriggered: AnyPublisher<Void, Never> {
+        clipboardShortcutSubject.eraseToAnyPublisher()
     }
 
     private(set) var isListening: Bool = false
@@ -81,6 +87,14 @@ class GlobalKeyboardShortcutService: KeyboardShortcutService {
             DispatchQueue.main.async {
                 NotificationCenter.default.post(name: .openSettingsRequested, object: nil)
             }
+            return
+        }
+
+        // Handle clipboard shortcut (only regular key combinations, not double-tap)
+        if let clipboardShortcut = KeyboardShortcut.clipboardShortcut,
+           !clipboardShortcut.isDoubleTapShortcut,
+           clipboardShortcut.matches(event: event) {
+            clipboardShortcutSubject.send(())
             return
         }
 

@@ -16,6 +16,9 @@ protocol KeyboardShortcutService {
     /// Publisher that emits when the settings shortcut is detected
     var settingsShortcutTriggered: AnyPublisher<Void, Never> { get }
 
+    /// Publisher that emits when the clipboard shortcut is detected
+    var clipboardShortcutTriggered: AnyPublisher<Void, Never> { get }
+
     /// Starts listening for keyboard shortcuts
     func startListening()
 

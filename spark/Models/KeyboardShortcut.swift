@@ -374,6 +374,25 @@ enum KeyboardShortcut: String, Codable {
             }
         }
     }
+
+    /// Custom keyboard shortcut for translating clipboard content
+    static var clipboardShortcut: CustomKeyboardShortcut? {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: "clipboardKeyboardShortcut"),
+                  let shortcut = try? JSONDecoder().decode(CustomKeyboardShortcut.self, from: data) else {
+                return nil
+            }
+            return shortcut
+        }
+        set {
+            if let newValue = newValue,
+               let data = try? JSONEncoder().encode(newValue) {
+                UserDefaults.standard.set(data, forKey: "clipboardKeyboardShortcut")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "clipboardKeyboardShortcut")
+            }
+        }
+    }
     
     /// Display name for the shortcut
     var displayName: String {
